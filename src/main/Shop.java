@@ -17,7 +17,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Scanner;
 
-import dao.DaoImplFile;
+import dao.DaoImplJDBC;
 
 public class Shop {
 	private Amount cash = new Amount(100.00);
@@ -27,7 +27,7 @@ public class Shop {
 //	private Sale[] sales;
 	private ArrayList<Sale> sales;
 	private int numberSales;
-	private DaoImplFile dao = new DaoImplFile();
+	private DaoImplJDBC dao = new DaoImplJDBC();
 
 	final static double TAX_RATE = 1.04;
 
@@ -465,25 +465,64 @@ public class Shop {
 	 * 
 	 * @param product
 	 */
-	public void addProduct(Product product) {
+	public boolean addProduct(Product product) {
+		if (product == null) {
+			return false;
+		}
 		if (isInventoryFull()) {
 			System.out.println("No se pueden añadir más productos, se ha alcanzado el máximo de " + inventory.size());
-			return;
+			return false;
+		}
+		if (!dao.addProduct(product)) {
+			return false;
 		}
 		inventory.add(product);
 		numberProducts++;
+		return true;
+	}
+
+	public boolean updateProduct(Product product) {
+		if (product == null) {
+			return false;
+		}
+		if (!dao.updateProduct(product)) {
+			return false;
+		}
+		for (int i = 0; i < inventory.size(); i++) {
+			Product current = inventory.get(i);
+			if (current != null && (current.getId() == product.getId() || current.getName().equalsIgnoreCase(product.getName()))) {
+				inventory.set(i, product);
+				break;
+			}
+		}
+		return true;
+	}
+
+	public boolean deleteProduct(Product product) {
+		if (product == null) {
+			return false;
+		}
+		return deleteProduct(product.getId());
+	}
+
+	public boolean deleteProduct(int productId) {
+		if (!dao.deleteProduct(productId)) {
+			return false;
+		}
+		for (int i = 0; i < inventory.size(); i++) {
+			if (inventory.get(i) != null && inventory.get(i).getId() == productId) {
+				inventory.remove(i);
+				break;
+			}
+		}
+		return true;
 	}
 
 	/**
 	 * check if inventory is full or not
 	 */
 	public boolean isInventoryFull() {
-		if (numberProducts == 10) {
-			return true;
-		} else {
-			return false;
-		}
-
+		return inventory.size() >= 10;
 	}
 
 	/**

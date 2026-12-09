@@ -37,6 +37,24 @@ public class DaoImplFile implements Dao {
 	}
 
 	@Override
+	public boolean addProduct(Product product) {
+		// File-based implementation does not manage this operation.
+		return false;
+	}
+
+	@Override
+	public boolean updateProduct(Product product) {
+		// File-based implementation does not manage this operation.
+		return false;
+	}
+
+	@Override
+	public boolean deleteProduct(int productId) {
+		// File-based implementation does not manage this operation.
+		return false;
+	}
+
+	@Override
 	public ArrayList<Product> getInventory() {
 		File f = new File(System.getProperty("user.dir") + File.separator + "files/inputInventory.txt");
 		ArrayList<Product> inventoryfromFile = new ArrayList<Product>();

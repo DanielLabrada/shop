@@ -50,7 +50,7 @@ public class ProductView extends JDialog implements ActionListener{
 			setTitle("Añadir Producto");			
 			break;
 		case Constants.OPTION_ADD_STOCK:
-			setTitle("Añadir Stock");			
+			setTitle("Actualizar Stock");
 			break;
 		case Constants.OPTION_REMOVE_PRODUCT:
 			setTitle("Eliminar Producto");			
@@ -66,7 +66,7 @@ public class ProductView extends JDialog implements ActionListener{
 		contentPanel.setLayout(null);
 		
 		// name section
-		JLabel lblName = new JLabel("Nombre producto:");
+		JLabel lblName = new JLabel(option == Constants.OPTION_REMOVE_PRODUCT ? "ID producto:" : "Nombre producto:");
 		lblName.setFont(new Font("Tahoma", Font.PLAIN, 15));
 		lblName.setBounds(33, 10, 119, 19);
 		contentPanel.add(lblName);
@@ -78,7 +78,7 @@ public class ProductView extends JDialog implements ActionListener{
 		textFieldName.setColumns(10);		
 		
 		// stock section
-		JLabel lblStock = new JLabel("Stock producto:");
+		JLabel lblStock = new JLabel(option == Constants.OPTION_ADD_STOCK ? "Stock final:" : "Stock producto:");
 		lblStock.setFont(new Font("Tahoma", Font.PLAIN, 15));
 		lblStock.setBounds(33, 50, 119, 19);
 		contentPanel.add(lblStock);
@@ -97,7 +97,7 @@ public class ProductView extends JDialog implements ActionListener{
 		}
 		
 		// price section
-		JLabel lblPrice = new JLabel("Precio producto:");
+		JLabel lblPrice = new JLabel("Precio mayorista:");
 		lblPrice.setFont(new Font("Tahoma", Font.PLAIN, 15));
 		lblPrice.setBounds(33, 90, 119, 19);
 		contentPanel.add(lblPrice);
@@ -138,78 +138,91 @@ public class ProductView extends JDialog implements ActionListener{
 
 	@Override
 	public void actionPerformed(ActionEvent e) {
-		// TODO Auto-generated method stub
 		if (e.getSource() == okButton) {
-			Product product;
-			switch (this.option) {
-			case Constants.OPTION_ADD_PRODUCT:
-				// check product does not exist
-				product = shop.findProduct(textFieldName.getText());
-				
-				if (product != null) {
-					JOptionPane.showMessageDialog(null, "Producto ya existe ", "Error",
-							JOptionPane.ERROR_MESSAGE);
-					
-				} else {
-					product = new Product(textFieldName.getText(), 
-							new Amount(Double.parseDouble(textFieldPrice.getText())) ,
-							true,
-							Integer.parseInt(textFieldStock.getText()));
-					shop.addProduct(product);
-					JOptionPane.showMessageDialog(null, "Producto añadido ", "Information",
-							JOptionPane.INFORMATION_MESSAGE);
-					// release current screen
-					dispose();	
-				}
-				
-				break;
-				
-			case Constants.OPTION_ADD_STOCK:
-				// check product exists
-				product = shop.findProduct(textFieldName.getText());
-				
-				if (product == null) {
-					JOptionPane.showMessageDialog(null, "Producto no existe ", "Error",
-							JOptionPane.ERROR_MESSAGE);
-					
-				} else {					
-					product.setStock(product.getStock() + Integer.parseInt(textFieldStock.getText()));
-					JOptionPane.showMessageDialog(null, "Stock actualizado ", "Information",
-							JOptionPane.INFORMATION_MESSAGE);
-					// release current screen
-					dispose();	
-				}
-				
-				break;
-				
-			case Constants.OPTION_REMOVE_PRODUCT:
-				// check product exists
-				product = shop.findProduct(textFieldName.getText());
-				
-				if (product == null) {
-					JOptionPane.showMessageDialog(null, "Producto no existe ", "Error",
-							JOptionPane.ERROR_MESSAGE);
-					
-				} else {					
-					shop.getInventory().remove(product);
-					JOptionPane.showMessageDialog(null, "Producto eliminado", "Information",
-							JOptionPane.INFORMATION_MESSAGE);
-					// release current screen
-					dispose();	
-				}
-				
-				break;
-
-			default:
-				break;
+			String name = textFieldName.getText().trim();
+			if (name.isEmpty()) {
+				showError(option == Constants.OPTION_REMOVE_PRODUCT
+						? "El ID del producto es obligatorio."
+						: "El nombre del producto es obligatorio.");
+				return;
 			}
-			
+
+			Product product;
+			try {
+				switch (this.option) {
+				case Constants.OPTION_ADD_PRODUCT:
+					if (shop.findProduct(name) != null) {
+						showError("El producto ya existe.");
+						return;
+					}
+					double price = Double.parseDouble(textFieldPrice.getText().trim().replace(',', '.'));
+					int stock = Integer.parseInt(textFieldStock.getText().trim());
+					if (!Double.isFinite(price) || price <= 0 || stock < 0) {
+						showError("El precio debe ser mayor que cero y el stock no puede ser negativo.");
+						return;
+					}
+					product = new Product(name, new Amount(price), true, stock);
+					if (!shop.addProduct(product)) {
+						showError("No se pudo guardar el producto en el inventario. Comprueba la conexión y la estructura de la base de datos.");
+						return;
+					}
+					JOptionPane.showMessageDialog(this, "Producto añadido.", "Información",
+							JOptionPane.INFORMATION_MESSAGE);
+					dispose();
+					break;
+
+				case Constants.OPTION_ADD_STOCK:
+					product = shop.findProduct(name);
+					if (product == null) {
+						showError("El producto no existe.");
+						return;
+					}
+					int newStock = Integer.parseInt(textFieldStock.getText().trim());
+					if (newStock < 0) {
+						showError("El stock no puede ser negativo.");
+						return;
+					}
+					int previousStock = product.getStock();
+					product.setStock(newStock);
+					if (!shop.updateProduct(product)) {
+						product.setStock(previousStock);
+						showError("No se pudo actualizar el stock en la base de datos.");
+						return;
+					}
+					JOptionPane.showMessageDialog(this, "Stock actualizado a " + newStock + ".", "Información",
+							JOptionPane.INFORMATION_MESSAGE);
+					dispose();
+					break;
+
+				case Constants.OPTION_REMOVE_PRODUCT:
+					int productId = Integer.parseInt(name);
+					if (productId <= 0) {
+						showError("El ID del producto debe ser un entero positivo.");
+						return;
+					}
+					if (!shop.deleteProduct(productId)) {
+						showError("No se encontró el producto con ese ID o no se pudo eliminar.");
+						return;
+					}
+					JOptionPane.showMessageDialog(this, "Producto eliminado.", "Información",
+							JOptionPane.INFORMATION_MESSAGE);
+					dispose();
+					break;
+				default:
+					break;
+				}
+			} catch (NumberFormatException ex) {
+				showError("Revisa los números introducidos: precio, stock o ID no válidos.");
+			}
 		}
-		
+
 		if (e.getSource() == cancelButton) {
-			// release current screen
-			dispose();			
-		}		
+			dispose();
+		}
+	}
+
+	private void showError(String message) {
+		JOptionPane.showMessageDialog(this, message, "Error", JOptionPane.ERROR_MESSAGE);
 	}
 
 }
